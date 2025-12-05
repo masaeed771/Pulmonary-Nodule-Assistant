@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pulmonary Nodule Helper (Fleischner + Lung-RADS)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f5f5f7;
+      color: #111827;
+    }
+    .app-container {
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 24px;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+    h1 {
+      font-size: 1.7rem;
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin-top: 24px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 4px;
+    }
+    p.subtitle {
+      margin-top: 0;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.9rem;
+    }
+    label {
+      font-weight: 600;
+      color: #374151;
+    }
+    input[type="number"],
+    select {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border 0.15s ease, box-shadow 0.15s ease;
+      background: #f9fafb;
+    }
+    input[type="number"]:focus,
+    select:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.3);
+      background: #ffffff;
+    }
+    .inline-radio {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.85rem;
+    }
+    .inline-radio label {
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .btn-row {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+    }
+    button.primary {
+      background: #2563eb;
+      color: white;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+    }
+    button.secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 12px rgba(0,0,0,0.16);
+    }
+    button:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+    .output {
+      margin-top: 24px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      font-size: 0.92rem;
+      white-space: pre-line;
+    }
+    .output-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #1d4ed8;
+    }
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 0.78rem;
+    }
+    .tag {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      color: #4b5563;
+    }
+    .tag.highlight {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .disclaimer {
+      margin-top: 18px;
+      font-size: 0.78rem;
+      color: #6b7280;
+      line-height: 1.4;
+    }
+    @media (max-width: 600px) {
+      .app-container {
+        margin: 8px;
+        padding: 16px;
+        border-radius: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <h1>Pulmonary Nodule Helper</h1>
+    <p class="subtitle">
+      Combined decision-support for pulmonary nodules using <strong>Fleischner 2017</strong> (incidentals) and <strong>Lung-RADS</strong> (screening CT).
+    </p>
+
+    <h2>1. Patient & CT Context</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="age">Age (years)</label>
+        <input type="number" id="age" min="0" step="1" />
+      </div>
+
+      <div class="field">
+        <label>CT indication</label>
+        <div class="inline-radio">
+          <label><input type="radio" name="indication" value="screening" /> Lung cancer screening CT</label>
+          <label><input type="radio" name="indication" value="incidental" checked /> Incidental / non-screening CT</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Immunocompromised?</label>
+        <div class="inline-radio">
+          <label><input type="radio" name="immunocomp" value="no" checked /> No</label>
+          <label><input type="radio" name="immunocomp" value="yes" /> Yes</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Known extrathoracic malignancy?</label>
+        <div class="inline-radio">
+          <label><input type="radio" name="knownCancer" value="no" checked /> No</label>
+          <label><input type="radio" name="knownCancer" value="yes" /> Yes</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Suspected active infection (e.g. pneumonia, septic emboli)?</label>
+        <div class="inline-radio">
+          <label><input type="radio" name="infection" value="no" checked /> No</label>
+          <label><input type="radio" name="infection" value="yes" /> Yes</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Overall clinical risk for lung cancer (for incidental nodules)</label>
+        <select id="risk">
+          <option value="low">Low (never/light smoker, no major risk factors)</option>
+          <option value="high">High (smoker, emphysema/fibrosis, strong FHx, suspicious morphology, etc.)</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>2. Nodule Characteristics</h2>
+    <div class="grid">
+      <div class="field">
+        <label>Nodule type</label>
+        <select id="noduleType" onchange="onNoduleTypeChange()">
+          <option value="solid">Solid</option>
+          <option value="pure_ground_glass">Pure ground-glass</option>
+          <option value="part_solid">Part-solid</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Number of nodules</label>
+        <select id="noduleCount">
+          <option value="single">Single</option>
+          <option value="multiple">Multiple</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="maxSize">Largest nodule size (mm)</label>
+        <input type="number" id="maxSize" min="0" step="0.5" />
+      </div>
+
+      <div class="field" id="solidCompField" style="display:none;">
+        <label for="solidComp">Solid component size (mm) (for part-solid)</label>
+        <input type="number" id="solidComp" min="0" step="0.5" />
+      </div>
+
+      <div class="field" id="allLt6Field">
+        <label>For multiple nodules: are all &lt; 6 mm?</label>
+        <div class="inline-radio">
+          <label><input type="radio" name="allLt6" value="yes" checked /> Yes</label>
+          <label><input type="radio" name="allLt6" value="no" /> No / at least one ≥ 6 mm</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>New compared to prior CT?</label>
+        <div class="inline-radio">
+          <label><input type="radio" name="isNew" value="no" checked /> No / baseline</label>
+          <label><input type="radio" name="isNew" value="yes" /> New</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Growth ≥ 1.5 mm since prior?</label>
+        <div class="inline-radio">
+          <label><input type="radio" name="growth" value="no" checked /> No / not applicable</label>
+          <label><input type="radio" name="growth" value="yes" /> Yes</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" onclick="runCombined()">Get Recommendation</button>
+      <button class="secondary" onclick="resetForm()">Reset</button>
+    </div>
+
+    <div class="output" id="output" style="display:none;">
+      <div class="output-title">Recommendation</div>
+      <div id="outputText"></div>
+      <div class="tag-row" id="tagRow"></div>
+    </div>
+
+    <div class="disclaimer">
+      This tool is a simplified decision aid based on the 2017 Fleischner Society guidelines for incidental pulmonary nodules
+      and a simplified interpretation of Lung-RADS for lung cancer screening CTs. It does not replace clinical judgment,
+      radiologist interpretation, multidisciplinary discussion, or local institutional protocols. It is not intended for
+      patients &lt; 35 years, or for management of known malignancy, clear infection, or markedly immunocompromised states,
+      outside of formal lung cancer screening programs.
+    </div>
+  </div>
+
+  <script>
+    function getRadioValue(name) {
+      const el = document.querySelector(`input[name="${name}"]:checked`);
+      return el ? el.value : null;
+    }
+
+    function onNoduleTypeChange() {
+      const type = document.getElementById("noduleType").value;
+      const solidCompField = document.getElementById("solidCompField");
+      if (type === "part_solid") {
+        solidCompField.style.display = "block";
+      } else {
+        solidCompField.style.display = "none";
+      }
+    }
+
+    function resetForm() {
+      document.getElementById("age").value = "";
+      document.querySelector('input[name="indication"][value="incidental"]').checked = true;
+      document.querySelector('input[name="immunocomp"][value="no"]').checked = true;
+      document.querySelector('input[name="knownCancer"][value="no"]').checked = true;
+      document.querySelector('input[name="infection"][value="no"]').checked = true;
+      document.getElementById("risk").value = "low";
+      document.getElementById("noduleType").value = "solid";
+      document.getElementById("noduleCount").value = "single";
+      document.getElementById("maxSize").value = "";
+      document.getElementById("solidComp").value = "";
+      document.getElementById("solidCompField").style.display = "none";
+      document.querySelector('input[name="allLt6"][value="yes"]').checked = true;
+      document.querySelector('input[name="isNew"][value="no"]').checked = true;
+      document.querySelector('input[name="growth"][value="no"]').checked = true;
+      document.getElementById("output").style.display = "none";
+      document.getElementById("outputText").textContent = "";
+      document.getElementById("tagRow").innerHTML = "";
+    }
+
+    function runCombined() {
+      const age = parseInt(document.getElementById("age").value, 10);
+      const indication = getRadioValue("indication"); // "screening" | "incidental"
+      const immunocomp = getRadioValue("immunocomp") === "yes";
+      const knownCancer = getRadioValue("knownCancer") === "yes";
+      const infection = getRadioValue("infection") === "yes";
+      const risk = document.getElementById("risk").value; // for Fleischner
+      const noduleType = document.getElementById("noduleType").value;
+      const noduleCount = document.getElementById("noduleCount").value;
+      const maxSize = parseFloat(document.getElementById("maxSize").value);
+      const solidComp = parseFloat(document.getElementById("solidComp").value || "0");
+      const allLt6 = getRadioValue("allLt6") === "yes";
+      const isNew = getRadioValue("isNew") === "yes";
+      const growth = getRadioValue("growth") === "yes";
+
+      if (Number.isNaN(age) || Number.isNaN(maxSize)) {
+        alert("Please enter age and largest nodule size.");
+        return;
+      }
+
+      const result = combinedRecommendation({
+        age,
+        indication,
+        immunocomp,
+        knownCancer,
+        infection,
+        risk,
+        noduleType,
+        noduleCount,
+        maxSize,
+        solidComp,
+        allLt6,
+        isNew,
+        growth
+      });
+
+      document.getElementById("outputText").textContent = result.text;
+      const tagRow = document.getElementById("tagRow");
+      tagRow.innerHTML = "";
+      result.tags.forEach(t => {
+        const span = document.createElement("span");
+        span.className = "tag" + (t.highlight ? " highlight" : "");
+        span.textContent = t.label;
+        tagRow.appendChild(span);
+      });
+      document.getElementById("output").style.display = "block";
+    }
+
+    function combinedRecommendation(params) {
+      const {
+        age,
+        indication,
+        immunocomp,
+        knownCancer,
+        infection,
+        risk,
+        noduleType,
+        noduleCount,
+        maxSize,
+        solidComp,
+        allLt6,
+        isNew,
+        growth
+      } = params;
+
+      // Decide which pathway
+      if (indication === "screening") {
+        return lungRadsAssessment({
+          age,
+          immunocomp,
+          knownCancer,
+          infection,
+          noduleType,
+          noduleCount,
+          maxSize,
+          solidComp,
+          isNew,
+          growth
+        });
+      } else {
+        return fleischnerAssessment({
+          age,
+          immunocomp,
+          knownCancer,
+          infection,
+          risk,
+          noduleType,
+          noduleCount,
+          maxSize,
+          solidComp,
+          allLt6
+        });
+      }
+    }
+
+    function fleischnerAssessment(params) {
+      const {
+        age,
+        immunocomp,
+        knownCancer,
+        infection,
+        risk,
+        noduleType,
+        noduleCount,
+        maxSize,
+        solidComp,
+        allLt6
+      } = params;
+
+      const tags = [{ label: "Fleischner 2017", highlight: true }];
+
+      // Gate checks
+      if (age < 35) {
+        return {
+          text:
+            "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+            "Fleischner guidelines do not apply to patients < 35 years. " +
+            "Consider alternative etiologies (often infectious) and manage on a case-by-case basis.",
+          tags: [...tags, { label: "<35 years", highlight: true }]
+        };
+      }
+
+      if (immunocomp || knownCancer || infection) {
+        if (immunocomp) tags.push({ label: "Immunocompromised", highlight: true });
+        if (knownCancer) tags.push({ label: "Known malignancy", highlight: true });
+        if (infection) tags.push({ label: "Suspected infection", highlight: true });
+
+        return {
+          text:
+            "Using Fleischner 2017 framework, but note:\n\n" +
+            "Fleischner guidelines are not intended for immunocompromised patients, " +
+            "patients with known malignancy, or those with suspected infection. " +
+            "Use cancer-/infection-specific or institutional pathways.",
+          tags
+        };
+      }
+
+      if (risk === "high") {
+        tags.push({ label: "High risk (incidental)", highlight: true });
+      } else {
+        tags.push({ label: "Low risk (incidental)", highlight: false });
+      }
+
+      // SOLID NODULES
+      if (noduleType === "solid") {
+        tags.push({ label: "Solid nodule", highlight: false });
+
+        if (noduleCount === "single") {
+          tags.push({ label: "Single nodule", highlight: false });
+
+          if (maxSize < 6) {
+            const text =
+              "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+              (risk === "low"
+                ? "Single solid nodule < 6 mm in a low-risk patient:\n" +
+                  "• No routine follow-up CT recommended."
+                : "Single solid nodule < 6 mm in a high-risk patient:\n" +
+                  "• No routine follow-up is generally required, but an optional CT at 12 months may be considered.");
+            return { text, tags };
+          } else if (maxSize >= 6 && maxSize <= 8) {
+            if (risk === "low") {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Single solid nodule 6–8 mm in a low-risk patient:\n" +
+                  "• Low-dose chest CT at 6–12 months.\n" +
+                  "• Consider a repeat CT at 18–24 months if morphology is suspicious or if there is any uncertainty.",
+                tags
+              };
+            } else {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Single solid nodule 6–8 mm in a high-risk patient:\n" +
+                  "• Low-dose chest CT at 6–12 months, AND\n" +
+                  "• Repeat CT at 18–24 months.",
+                tags
+              };
+            }
+          } else {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Single solid nodule > 8 mm:\n" +
+                "• Further evaluation is recommended, typically including low-dose chest CT at ~3 months and/or PET/CT, and/or tissue diagnosis (TTNB/bronchoscopy/surgery) depending on pretest probability and operability.",
+              tags
+            };
+          }
+        } else {
+          // multiple solid
+          tags.push({ label: "Multiple nodules", highlight: false });
+
+          if (allLt6) {
+            if (risk === "low") {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Multiple solid nodules, all < 6 mm, in a low-risk patient:\n" +
+                  "• No routine follow-up is generally required.\n" +
+                  "• Optional low-dose CT at 12 months can be considered in selected cases.",
+                tags
+              };
+            } else {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Multiple solid nodules, all < 6 mm, in a high-risk patient:\n" +
+                  "• Low-dose chest CT at 12 months is recommended.",
+                tags
+              };
+            }
+          } else {
+            if (maxSize <= 8) {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Multiple solid nodules with at least one nodule 6–8 mm (dominant nodule considered):\n" +
+                  "• Low-dose chest CT at 3–6 months.\n" +
+                  "• Consider repeat CT at 18–24 months, especially in high-risk patients.",
+                tags
+              };
+            } else {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Multiple solid nodules with at least one nodule > 8 mm (dominant/most suspicious nodule):\n" +
+                  "• Further evaluation with CT at ~3 months, PET/CT, and/or tissue diagnosis is recommended.",
+                tags
+              };
+            }
+          }
+        }
+      }
+
+      // PURE GROUND-GLASS
+      if (noduleType === "pure_ground_glass") {
+        tags.push({ label: "Pure GGN", highlight: false });
+
+        if (noduleCount === "single") {
+          tags.push({ label: "Single nodule", highlight: false });
+
+          if (maxSize < 6) {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Single pure ground-glass nodule < 6 mm:\n" +
+                "• No routine follow-up CT is generally recommended.\n" +
+                "• In selected higher-risk patients, consider CT at 2 and 4 years.",
+              tags
+            };
+          } else {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Single pure ground-glass nodule ≥ 6 mm:\n" +
+                "• Low-dose chest CT at 6–12 months to confirm persistence.\n" +
+                "• If persistent and stable, CT every 2 years until 5 years.\n" +
+                "• If growth or change in attenuation, consider multidisciplinary review, PET/CT, and/or tissue diagnosis.",
+              tags
+            };
+          }
+        } else {
+          // multiple GGNs
+          tags.push({ label: "Multiple nodules", highlight: false });
+
+          if (allLt6) {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Multiple pure ground-glass nodules, all < 6 mm:\n" +
+                "• Low-dose CT at 3–6 months to assess for resolution (many are inflammatory).\n" +
+                "• If stable and patient is not high risk, consider no further imaging or long-interval follow-up.\n" +
+                "• In higher-risk patients, long-interval follow-up (e.g., at 2–4 years) may be considered.",
+              tags
+            };
+          } else {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Multiple pure ground-glass nodules with at least one ≥ 6 mm:\n" +
+                "• Low-dose CT at 3–6 months.\n" +
+                "• Subsequent management is guided by the dominant (most suspicious) nodule, typically following the pathway for large pure GGNs.",
+              tags
+            };
+          }
+        }
+      }
+
+      // PART-SOLID
+      if (noduleType === "part_solid") {
+        tags.push({ label: "Part-solid", highlight: false });
+
+        if (noduleCount === "single") {
+          tags.push({ label: "Single nodule", highlight: false });
+
+          if (maxSize < 6) {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Single part-solid nodule < 6 mm:\n" +
+                "• Often managed like a small ground-glass nodule.\n" +
+                "• Usually no routine follow-up CT is required, though limited follow-up may be considered in selected cases.",
+              tags
+            };
+          } else {
+            // ≥ 6 mm total
+            if (solidComp < 6) {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Single part-solid nodule ≥ 6 mm with solid component < 6 mm:\n" +
+                  "• Low-dose CT at 3–6 months to confirm persistence.\n" +
+                  "• If persistent, annual CT for at least 5 years is recommended.",
+                tags
+              };
+            } else {
+              return {
+                text:
+                  "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                  "Single part-solid nodule ≥ 6 mm with solid component ≥ 6 mm:\n" +
+                  "• This is considered highly suspicious for invasive adenocarcinoma.\n" +
+                  "• Low-dose CT at 3–6 months and prompt further evaluation with PET/CT and/or tissue diagnosis (often surgical resection if operable) is recommended.",
+                tags
+              };
+            }
+          }
+        } else {
+          // multiple subsolid (part-solid or mixed)
+          tags.push({ label: "Multiple nodules", highlight: false });
+
+          if (allLt6) {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Multiple subsolid nodules (including part-solid), all < 6 mm:\n" +
+                "• Low-dose CT at 3–6 months, as many will represent transient inflammatory lesions.\n" +
+                "• Further follow-up is individualized based on persistence, patient risk, and evolution of the nodules.",
+              tags
+            };
+          } else {
+            return {
+              text:
+                "Using Fleischner 2017 incidental nodule guidance.\n\n" +
+                "Multiple subsolid nodules with at least one ≥ 6 mm:\n" +
+                "• Low-dose CT at 3–6 months.\n" +
+                "• Ongoing management is guided by the dominant (most suspicious) nodule:\n" +
+                "  – If it behaves like a large GGN, follow large GGN recommendations.\n" +
+                "  – If it is part-solid with a solid component ≥ 6 mm, treat as highly suspicious and consider PET/CT and tissue diagnosis.",
+              tags
+            };
+          }
+        }
+      }
+
+      // Fallback
+      return {
+        text:
+          "Using Fleischner 2017 incidental nodule framework, but this pattern is not recognized by this simplified tool. " +
+          "Consider specialist review or a full reading of the Fleischner 2017 guideline.",
+        tags
+      };
+    }
+
+    function lungRadsAssessment(params) {
+      const {
+        age,
+        immunocomp,
+        knownCancer,
+        infection,
+        noduleType,
+        noduleCount,
+        maxSize,
+        solidComp,
+        isNew,
+        growth
+      } = params;
+
+      const tags = [{ label: "Lung-RADS (simplified)", highlight: true }];
+      let category = "2";
+      let text = "";
+      let rec = "";
+
+      // General caveats
+      if (immunocomp) tags.push({ label: "Immunocompromised", highlight: true });
+      if (knownCancer) tags.push({ label: "Known malignancy", highlight: true });
+      if (infection) tags.push({ label: "Suspected infection", highlight: true });
+
+      // Assign category based on simplified Lung-RADS-style rules
+      if (noduleType === "solid") {
+        tags.push({ label: "Solid nodule", highlight: false });
+
+        if (maxSize < 6) {
+          category = "2";
+          rec = "Continue annual low-dose screening CT at 12 months.";
+          if (isNew) {
+            tags.push({ label: "New small solid", highlight: false });
+          }
+        } else if (maxSize >= 6 && maxSize < 8) {
+          if (isNew || growth) {
+            category = "4A";
+            rec = "Low-dose CT in 3 months; consider PET/CT depending on risk and morphology.";
+          } else {
+            category = "3";
+            rec = "Low-dose CT in 6 months.";
+          }
+        } else if (maxSize >= 8 && maxSize < 15) {
+          if (growth) {
+            category = "4B";
+            rec =
+              "Highly suspicious solid nodule. Recommend PET/CT and consideration of tissue diagnosis (TTNB/bronchoscopy/surgery).";
+          } else {
+            category = "4A";
+            rec = "Low-dose CT in 3 months and/or PET/CT; consider tissue diagnosis based on pretest probability.";
+          }
+        } else {
+          // ≥15 mm
+          category = "4B";
+          rec =
+            "Large solid nodule (≥15 mm). Recommend PET/CT and prompt tissue diagnosis if appropriate.";
+        }
+      } else if (noduleType === "pure_ground_glass") {
+        tags.push({ label: "Pure GGN", highlight: false });
+
+        if (maxSize < 30) {
+          if (isNew) {
+            category = "3";
+            rec = "Low-dose CT in 6 months to confirm persistence.";
+          } else {
+            category = "2";
+            rec = "Continue annual low-dose screening CT at 12 months.";
+          }
+        } else {
+          // ≥30 mm
+          category = "3";
+          rec = "Low-dose CT in 6 months; further management based on persistence or growth.";
+        }
+      } else if (noduleType === "part_solid") {
+        tags.push({ label: "Part-solid", highlight: false });
+
+        if (maxSize < 6) {
+          category = "2";
+          rec = "Continue annual low-dose screening CT; very small part-solid nodules are usually benign.";
+        } else {
+          if (solidComp < 6) {
+            category = "3";
+            rec = "Low-dose CT in 6 months to confirm persistence; if persistent, continued surveillance.";
+          } else if (solidComp >= 6 && solidComp < 8) {
+            category = "4A";
+            rec =
+              "Part-solid nodule with solid component ≥6 mm: low-dose CT in 3 months and consider PET/CT / tissue diagnosis.";
+          } else {
+            // solid component ≥8 mm
+            category = "4B";
+            rec =
+              "Part-solid nodule with solid component ≥8 mm: highly suspicious. Recommend PET/CT and prompt tissue diagnosis (often surgical resection if operable).";
+          }
+        }
+      }
+
+      text =
+        "Using Lung-RADS-style assessment for lung cancer screening CT.\n\n" +
+        `Assigned category: Lung-RADS ${category}.\n\n` +
+        "Summary of reasoning (simplified):\n" +
+        `• Nodule type: ${noduleType.replace("_", " ")}\n` +
+        `• Largest size: ${maxSize} mm` +
+        (noduleType === "part_solid" ? ` (solid component ${solidComp} mm)` : "") +
+        `\n` +
+        `• New nodule: ${isNew ? "yes" : "no"}\n` +
+        `• Growth ≥1.5 mm: ${growth ? "yes" : "no"}\n\n` +
+        "Suggested management:\n" +
+        `• ${rec}\n\n` +
+        "Note: This is a simplified interpretation and should be integrated with formal Lung-RADS documentation, radiologist judgment, and patient-specific factors.";
+
+      tags.push({ label: `Lung-RADS ${category}`, highlight: true });
+
+      return { text, tags };
+    }
+  </script>
+</body>
+</html>
